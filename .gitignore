@@ -1,0 +1,9 @@
+.venv/
+out/
+__pycache__/
+*.pyc
+.pytest_cache/
+samples/scanned/
+samples/img/
+samples/*.pdf
+samples/*.md
