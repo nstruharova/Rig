@@ -22,7 +22,17 @@ from ..model3d import Assembly
 
 JS_PATH = Path(__file__).with_name("viewer3d.js")
 
+FIGURE = '''    <figure class="panel" style="margin:0">
+      <h2>The manual's own drawing</h2>
+      <div class="body">
+        <img id="shot" alt="" src="steps/step01.png">
+        <figcaption id="cap"></figcaption>
+      </div>
+    </figure>
+'''
+
 TEMPLATE = r"""<title>__TITLE__</title>
+<meta name="claude:search" content="__SEARCH__">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
 :root{
@@ -234,6 +244,11 @@ CONTROLS = ("<b>Drag</b> to orbit; <b>Shift-drag</b> (or Shift + swipe) moves th
 PAGES = {
     "malm": {
         "title": "MALM Assembly Model", "code": "AA-75286-15",
+        "search": "An interactive 3D model of a flat-pack double bed frame being assembled, "
+                  "step by step. Play the whole build like a video or scrub back and forth "
+                  "inside one step, watching each screw turn in and out; a Follow mode takes "
+                  "the camera to whatever is being fitted, one fastening at a time. Also called "
+                  "an assembly viewer, build animation or exploded-view walkthrough.",
         "lede": "Every component the manual counts, and every step played out. <b>Whole build</b> "
                 "plays the assembly start to finish, like one video. <b>One step</b> narrows the "
                 "timeline to a single step, so you can scrub back and forth inside it — through "
@@ -242,6 +257,11 @@ PAGES = {
     },
     "pax": {
         "title": "PAX Assembly Model", "code": "AA-1289393-10",
+        "search": "An interactive 3D model of a flat-pack wardrobe frame being assembled, step "
+                  "by step. Play the whole build like a video or scrub inside a single step, "
+                  "watching cam bolts turn and nails go into the back panel; a Follow mode takes "
+                  "the camera to whatever is being fitted. Also called an assembly viewer, build "
+                  "animation or exploded-view walkthrough.",
         "lede": "Every component in the PAX hardware list, and every step of the manual's standing "
                 "build played out. <b>Whole build</b> plays it start to finish, like one video; "
                 "<b>One step</b> narrows the timeline to a single step, so you can scrub back and "
@@ -252,29 +272,43 @@ PAGES = {
 }
 
 
-def render(asm: Assembly, shots: list[dict], page="malm") -> str:
+def render(asm: Assembly, shots: list[dict], page="malm", drawings: bool = True) -> str:
+    """drawings=False leaves out the panel that shows the manual's own artwork, so the
+    page is entirely Rig's own output and can be shared without carrying someone
+    else's drawings with it."""
     meta = PAGES[page] if isinstance(page, str) else page
+    if not drawings:                 # no panel, so no filenames pointing at the crops
+        shots = [{k: v for k, v in shot.items() if k != "file"} for shot in shots]
     data = ("const ASM = " + json.dumps(_round(asm.to_dict()), separators=(",", ":")) + ";\n"
             "const SHOTS = " + json.dumps(shots, separators=(",", ":")) + ";")
     data = data.replace("</", "<\\/")            # never close the script tag from inside
     js = JS_PATH.read_text(encoding="utf-8")
     assert "</script" not in js.lower()
     html = (TEMPLATE.replace("__TITLE__", meta["title"]).replace("__CODE__", meta["code"])
+            .replace("__SEARCH__", meta.get("search", meta["title"]))
             .replace("__STEPS__", str(asm.steps)).replace("__LEDE__", meta["lede"] + " " + CONTROLS))
+    if not drawings:
+        html = html.replace(FIGURE, "")
     return _ascii(html.replace("/*__DATA__*/", data).replace("/*__JS__*/", js))
 
 
-def write(asm: Assembly, out_dir: Path, shots: list[dict] | None = None, page="malm") -> Path:
+def write(asm: Assembly, out_dir: Path, shots: list[dict] | None = None, page="malm",
+          drawings: bool = True, steps_from: Path | None = None) -> Path:
     out_dir = Path(out_dir)
     if shots is None:
-        shots = json.loads((out_dir / "steps.json").read_text())
+        shots = json.loads(Path(steps_from or out_dir, "steps.json").read_text())
+    out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "index.html"
-    out.write_text(render(asm, shots, page), encoding="ascii")
+    out.write_text(render(asm, shots, page, drawings), encoding="ascii")
     return out
 
 
 if __name__ == "__main__":
     from ..model3d import malm_low_bed, pax_wardrobe
-    name = sys.argv[2] if len(sys.argv) > 2 else "malm"
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    name = args[1] if len(args) > 1 else "malm"
     build = {"malm": malm_low_bed, "pax": pax_wardrobe}[name]
-    print(write(build(), Path(sys.argv[1] if len(sys.argv) > 1 else f"out/{name}3d"), page=name))
+    out_dir = Path(args[0] if args else f"out/{name}3d")
+    drawings = "--no-drawings" not in sys.argv          # leave the manual's artwork out
+    print(write(build(), out_dir, page=name, drawings=drawings,
+                steps_from=Path(f"out/{name}3d") if not out_dir.joinpath("steps.json").exists() else None))

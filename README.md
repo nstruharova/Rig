@@ -274,9 +274,23 @@ The 3D half has no CLI yet; it is driven by module and script:
 
 ```bash
 .venv/bin/python -m rig.render.viewer3d out/pax3d pax     # viewer page
+.venv/bin/python -m rig.render.viewer3d out/pax3d-share pax --no-drawings
 .venv/bin/python tools/render3d.py --pax out/pax3d/build.mp4
 .venv/bin/python tools/follow_demo.py out/demo.mp4 --steps 19 --pax
 ```
+
+The viewer normally shows the manual's own drawing for the current step beside
+the model, to compare the two. `--no-drawings` leaves that panel out, so the
+page is entirely Rig's own output and carries nobody else's artwork.
+
+## The manuals
+
+Rig is modelled on two IKEA manuals, of the kind IKEA publishes for the people
+who own the furniture. **Neither manual is in this repository** — the PDFs and
+the cropped step drawings are left out, and every image and video here is Rig's
+own render. IKEA, MALM and PAX are trademarks of Inter IKEA Systems B.V., used
+only to say which manuals were modelled. This project is not affiliated with,
+authorised by or endorsed by IKEA.
 
 ## Tests
 

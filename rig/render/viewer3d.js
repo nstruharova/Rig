@@ -921,9 +921,12 @@ function showChapter(s) {
   [...rail.children].forEach((b, i) => b.setAttribute('aria-current', i + 1 === s));
   $('head').textContent = done ? 'Finished — not a step in the manual' : 'Step ' + s + ' — what happens';
   $('note').textContent = ASM.stepNotes[s] || '';
-  $('shot').src = shot.file;
-  $('shot').alt = "The manual's drawing for step " + shot.step;
-  $('cap').textContent = done ? 'the manual ends at step ' + ASM.steps : 'page ' + shot.page + ' of the PDF, cropped by Rig';
+  const fig = $('shot');                    /* left out of a page built --no-drawings */
+  if (fig) {
+    fig.src = shot.file;
+    fig.alt = "The manual's drawing for step " + shot.step;
+    $('cap').textContent = done ? 'the manual ends at step ' + ASM.steps : 'page ' + shot.page + ' of the PDF, cropped by Rig';
+  }
   const ul = $('adds'); ul.innerHTML = '';
   const added = done ? [] : groupOf(ASM.parts.filter(p => firstStep(p) === s && p.kind !== 'tool'));
   if (!added.length) ul.innerHTML = '<li class="none">' + (done ? 'Every component is seated.'
